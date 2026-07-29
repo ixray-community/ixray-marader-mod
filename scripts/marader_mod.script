@@ -1,0 +1,341 @@
+local ini = system_ini()
+
+local CONST_TAKE_REAL_MONEY = "take_real_money"
+local CONST_TAKE_REAL_MONEY_LIMITED = "take_real_money_limited"
+local CONST_TAKE_RANDOM_REAL_MONEY = "random_real_money"
+local CONST_TAKE_RANDOM_INTERVAL_MONEY = "random_interval_money"
+
+local marader_mod = {
+	debug_logs = true,
+	options = {
+		script_enabled = true,
+		money_chances = {},
+		money_drop_allow_by_ranks = {},
+		money_drop_allow_by_communities = {},
+		money_mode = {},
+		show_money_pda_message = true,
+		pda_short_message = true,
+		money_limits = {},
+	},
+	ranks = false,
+	looted_npc = {},
+	ffx_random = {
+		counter = 0,
+		seed = 0,
+	},
+	ffx_rand = nil,
+	ranks_names = {},
+	communities = false,
+	ignore_communities = {
+		"actor",
+		"monster"
+	},
+}
+
+function on_game_start()
+	if not marader_mod.ffx_rand then
+		marader_mod.ffx_rand = FFxRandom(time_global(), 0)
+	end
+	
+	marader_mod.get_ranks()
+	marader_mod.get_communities()
+	
+	for i, rank in ipairs(marader_mod.ranks_names) do
+		marader_mod.options.money_chances[rank] = 25
+		marader_mod.options.money_drop_allow_by_ranks[rank] = true
+		marader_mod.options.money_mode[rank] = CONST_TAKE_REAL_MONEY
+		marader_mod.options.money_limits[rank] = {
+			limit_money = 3500,
+			random_money_min = 10,
+			random_money_max = 10000
+		}
+	end
+	
+	for i, comm in ipairs(marader_mod.communities) do
+		marader_mod.options.money_drop_allow_by_communities[comm] = true
+	end
+	
+	RegisterScriptCallback("npc_on_use", npc_on_use)
+	RegisterScriptCallback("actor_on_save", function (packet)
+		SetStorageVar("options", marader_mod.options)
+		SetStorageVar("looted_npc", marader_mod.looted_npc)
+		SetStorageVar("ffx_random", marader_mod.ffx_random)
+	end)
+	
+	RegisterScriptCallback("actor_on_load", function (packet)
+		marader_mod.options = GetStorageVar("options", marader_mod.options)
+		marader_mod.looted_npc = GetStorageVar("looted_npc", marader_mod.looted_npc)
+		marader_mod.ffx_random = GetStorageVar("ffx_random", marader_mod.ffx_random)
+		
+		marader_mod.ffx_rand:set_state(
+			marader_mod.ffx_random.seed,
+			marader_mod.ffx_random.counter
+		)
+	end)
+	
+	-- ###############
+	-- 		Опции
+	-- ###############
+	RegisterScriptCallback("on_init_ixr_options", function (_ref)
+		_ref.register_option(nil, "mod_enable", "st_ixray_lootmoney_mod__opt_enable_loot_money", _ref.check_box(true), function (group, name, value)
+			marader_mod.options.script_enabled = value 
+		end)
+		
+		_ref.register_option(nil, "pda_messages_enable", "st_ixray_lootmoney_mod__opt_pda_messages", _ref.check_box(true), function (group, name, value)
+			marader_mod.options.show_money_pda_message = value 
+		end)
+		
+		for i, community_name in ipairs(marader_mod.communities) do
+			_ref.register_option("st_ixray_lootmoney_mod__opt_npc_communities_option", "enable_money_"..community_name, ffx_ltx_utils.translate("st_ixray_lootmoney_mod__opt_enable_loot_money_for_community").." ["..tostring(community_name).."]", _ref.check_box(true), function (group, name, value, is_value_from_code)
+				marader_mod.options.money_drop_allow_by_communities[community_name] = value
+			end)
+		end
+		
+		for i, v in ipairs(marader_mod.ranks_names) do
+			local rank_name = tostring(v)
+			local group_name = ffx_ltx_utils.translate("st_ixray_lootmoney_mod__opt_npc_ranks_option") .." ["..tostring(rank_name).."]"
+			
+			_ref.register_option(group_name, "allow_"..rank_name, "st_ixray_lootmoney_mod__opt_loot_money_enable", _ref.check_box(true), function (group, name, value, is_value_from_code) 
+				marader_mod.options.money_drop_allow_by_ranks[rank_name] = value
+			end)
+			
+			_ref.register_option(group_name, "chance_"..rank_name, "st_ixray_lootmoney_mod__opt_loot_money_chance", _ref.track_bar(25, 0, 100, 1, true), function (group, name, value, is_value_from_code) 
+				marader_mod.options.money_chances[rank_name] = value
+			end)
+			
+			_ref.register_option(group_name,  "mode_"..rank_name, "st_ixray_lootmoney_mod__opt_loot_mode", _ref.combo_box(1, {
+				_ref.combo_box_item("st_ixray_lootmoney_mod__opt_all_real_money", true, function ()
+					marader_mod.options.money_mode[rank_name] = CONST_TAKE_REAL_MONEY
+					SetOptionVisible("limit_money_"..rank_name, false)
+					SetOptionVisible("random_interval_money_"..rank_name.."_min", false)
+					SetOptionVisible("random_interval_money_"..rank_name.."_max", false)
+				end), 
+				_ref.combo_box_item("st_ixray_lootmoney_mod__opt_real_money_with_limit", true, function ()
+					marader_mod.options.money_mode[rank_name] = CONST_TAKE_REAL_MONEY_LIMITED
+					SetOptionVisible("limit_money_"..rank_name, true)
+					SetOptionVisible("random_interval_money_"..rank_name.."_min", false)
+					SetOptionVisible("random_interval_money_"..rank_name.."_max", false)
+				end), 
+				_ref.combo_box_item("st_ixray_lootmoney_mod__opt_rand_real_money", true, function ()
+					marader_mod.options.money_mode[rank_name] = CONST_TAKE_RANDOM_REAL_MONEY
+					SetOptionVisible("limit_money_"..rank_name, false)
+					SetOptionVisible("random_interval_money_"..rank_name.."_min", false)
+					SetOptionVisible("random_interval_money_"..rank_name.."_max", false)
+				end), 
+				_ref.combo_box_item("st_ixray_lootmoney_mod__opt_rand_value_in_range", true, function () 
+					marader_mod.options.money_mode[rank_name] = CONST_TAKE_RANDOM_INTERVAL_MONEY
+					SetOptionVisible("limit_money_"..rank_name, false)
+					SetOptionVisible("random_interval_money_"..rank_name.."_min", true)
+					SetOptionVisible("random_interval_money_"..rank_name.."_max", true)
+				end), 
+			}), function (group, name, closure_fn, is_value_from_code) closure_fn() end)
+			
+			_ref.register_option(group_name, "limit_money_"..rank_name, "st_ixray_lootmoney_mod__opt_max_limit_money", _ref.ceil_track_bar(5000, 0, 10000, 100), function (group, name, value, is_value_from_code)
+				marader_mod.options.money_limits[rank_name].limit_money = value
+			end)
+			
+			_ref.register_option(group_name, "random_interval_money_"..rank_name.."_min", "st_ixray_lootmoney_mod__opt_random_interval_money_min", _ref.ceil_track_bar(100, 0, 10000, 100), function (group, name, value, is_value_from_code) 
+				marader_mod.options.money_limits[rank_name].random_money_min = value
+			end)
+			
+			_ref.register_option(group_name, "random_interval_money_"..rank_name.."_max", "st_ixray_lootmoney_mod__opt_random_interval_money_max", _ref.ceil_track_bar(3500, 0, 10000, 100), function (group, name, value, is_value_from_code) 
+				marader_mod.options.money_limits[rank_name].random_money_max = value
+			end)
+		end
+		
+	end)
+end
+
+function npc_on_use(target_game_object, initiator_game_object)
+	if not marader_mod.options.script_enabled then
+		return
+	end
+	
+	if (not  target_game_object) or (not initiator_game_object) or (not db.actor) then
+		return
+	end
+	
+	if IsStalker(target_game_object) and not target_game_object:alive() and  initiator_game_object:id() == db.actor:id() then
+		on_actor_use_corpse(target_game_object)
+	end
+end
+
+function on_actor_use_corpse(npc_corpse_game_object)
+	local rank_name = marader_mod.get_rank_name(npc_corpse_game_object, false)
+	if not rank_name then
+		return
+	end
+	
+	if marader_mod.looted_npc[npc_corpse_game_object:id()] then
+		return
+	end
+
+	marader_mod.looted_npc[npc_corpse_game_object:id()] = true
+
+	give_money_from_corpse(
+		npc_corpse_game_object,
+		rank_name,
+		npc_corpse_game_object:money(),
+		npc_corpse_game_object:character_name()
+	)
+end
+
+
+function give_money_from_corpse(npc_game_object, npc_rank_name, npc_money, npc_name)
+	local money_to_give = npc_money
+	local drop_chance = marader_mod.options.money_chances[npc_rank_name] / 100
+	local allow_by_rank = marader_mod.options.money_drop_allow_by_ranks[npc_rank_name]
+	
+	local npc_community = npc_game_object:character_community()
+	local allow_by_community = false
+	if marader_mod.options.money_drop_allow_by_communities[npc_community] ~= nil then
+		allow_by_community = marader_mod.options.money_drop_allow_by_communities[npc_community]
+	end	
+	
+	local loot_money_mode = marader_mod.options.money_mode[npc_rank_name]
+	marader_mod.toLog("loot_money_mode:"..tostring(loot_money_mode) .. " initial npc money:"..tostring(npc_money))
+	
+	if loot_money_mode == CONST_TAKE_REAL_MONEY then
+	
+	elseif loot_money_mode == CONST_TAKE_REAL_MONEY_LIMITED then
+		local money_limit = marader_mod.options.money_limits[npc_rank_name].limit_money
+		marader_mod.toLog("money_limit:"..tostring(money_limit))
+		
+		if money_to_give > money_limit then
+			money_to_give = money_limit
+		end
+	elseif loot_money_mode == CONST_TAKE_RANDOM_REAL_MONEY then
+		money_to_give = math.random(1, money_to_give)
+	elseif loot_money_mode == CONST_TAKE_RANDOM_INTERVAL_MONEY then
+		local random_money_min = marader_mod.options.money_limits[npc_rank_name].random_money_min
+		local random_money_max = marader_mod.options.money_limits[npc_rank_name].random_money_max
+		marader_mod.toLog("random_money_min:"..tostring(random_money_min) .. " random_money_max:"..tostring(random_money_max))
+		money_to_give = math.random(random_money_min, random_money_max)
+	else
+		money_to_give = 0
+	end
+	
+	marader_mod.toLog(" after limits money_to_give:"..tostring(money_to_give))
+	
+	marader_mod.toLog("USE CORPSE: drop_chance:"..tostring(drop_chance) .. " allow_by_rank:" ..tostring(allow_by_rank) .. " allow_by_community:" ..tostring(allow_by_community) .. " npc_community:"..tostring(npc_community))
+	if allow_by_community and allow_by_rank and drop_chance > 0 and money_to_give > 0 then
+		if marader_mod.ffx_rand:next_bool_probability(drop_chance) then
+			if npc_game_object:money() > money_to_give then
+				npc_game_object:give_money(-money_to_give)
+			end
+			db.actor:give_money(money_to_give)
+			marader_mod.toLog("MONEY: taked:"..tostring(npc_game_object:name()) .. " money:"..tostring(money_to_give))
+			
+			if marader_mod.options.show_money_pda_message then
+				if marader_mod.options.pda_short_message then
+					news_manager.send_tip(db.actor, ffx_ltx_utils.translate("st_ixray_lootmoney_mod__payment_title") .. "\\n\\n"..ffx_ltx_utils.translate("st_ixray_lootmoney_mod__payment_amount").." ".. tostring(money_to_give).." "..ffx_ltx_utils.translate("st_ixray_lootmoney_mod__payment_rub").."\\n\\n"..ffx_ltx_utils.translate("st_ixray_lootmoney_mod__payment_sender") .. "\\n\\n" .. tostring(npc_name), nil, "wealthy", nil, nil)
+				else
+					news_manager.send_tip(db.actor, ffx_ltx_utils.translate("st_ixray_lootmoney_mod__payment_title") .. ffx_ltx_utils.translate("st_ixray_lootmoney_mod__payment_sender") .. tostring(npc_name) .. ffx_ltx_utils.translate("st_ixray_lootmoney_mod__payment_reciever") .. tostring(db.actor:character_name())..ffx_ltx_utils.translate("st_ixray_lootmoney_mod__payment_amount").. tostring(money_to_give)..ffx_ltx_utils.translate("st_ixray_lootmoney_mod__payment_rub"), nil, "wealthy", nil, nil)
+				end
+			end
+		else
+			marader_mod.toLog("MONEY: fail")
+		end
+	end
+end
+
+function marader_mod.toLog(message)
+	if marader_mod.debug_logs then
+		SemiLog(tostring(message))
+	end
+end
+
+function marader_mod.get_rank_name(g_obj, def_value)
+	marader_mod.get_ranks()
+	
+	if not marader_mod.ranks then
+		return def_value
+	end
+	
+	local obj_rank_value = marader_mod.get_rank_value(g_obj, false)
+	if not (obj_rank_value) then 
+		return def_value
+	end
+	
+	for k, v in pairs(marader_mod.ranks) do
+		if v.max == -1 and obj_rank_value >= v.min then
+			return tostring(v.rank_name)
+		end
+		
+		if obj_rank_value >= v.min and obj_rank_value <= v.max then
+			return tostring(v.rank_name)
+		end
+	end
+
+	return def_value
+end
+
+function marader_mod.get_rank_value(g_obj, def_value)
+	return (g_obj.character_rank and g_obj:character_rank()) or def_value
+end
+
+function marader_mod.get_ranks()
+	if marader_mod.ranks then
+		return marader_mod.ranks
+	end
+	
+	marader_mod.ranks = marader_mod.parse_ranks(
+		ffx_ltx_utils.ini_parse_separated(
+			ini,
+			"game_relations",
+			"rating_names",
+			{}
+		)
+	)
+	
+	return marader_mod.ranks 
+end
+
+function marader_mod.get_communities()
+	if marader_mod.communities then
+		return marader_mod.communities
+	end
+	
+	marader_mod.communities = marader_mod.parse_communities(
+		ffx_ltx_utils.ini_parse_separated(
+			ini,
+			"game_relations",
+			"communities",
+			{}
+		)
+	)
+	
+	return marader_mod.communities
+end
+
+function marader_mod.parse_ranks(raw_ranks)
+    local ranks = {}
+    local prev_max = 0 
+	marader_mod.ranks_names = {}
+	
+    for i = 1, #raw_ranks, 2 do
+        ranks[raw_ranks[i]] = {
+            min = prev_max,
+            max = tonumber(raw_ranks[i + 1] or -1),
+            rank_name = raw_ranks[i],
+        }
+
+        prev_max = ranks[raw_ranks[i]].max
+		table.insert(marader_mod.ranks_names, raw_ranks[i])
+    end
+
+    return ranks
+end
+
+function marader_mod.parse_communities(raw_communities_names)
+    local communities_names = {}
+
+    for i = 1, #raw_communities_names, 2 do
+		if not ffx_table_utils.is_contains(marader_mod.ignore_communities, raw_communities_names[i]) then
+			table.insert(communities_names, raw_communities_names[i])
+		end
+    end
+
+    return communities_names
+end
+

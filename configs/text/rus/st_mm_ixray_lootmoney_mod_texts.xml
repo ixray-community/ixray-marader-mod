@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="windows-1251" ?>
+<string_table>
+	<string id="st_ixray_lootmoney_mod__payment_title">
+		<text>Входящий перевод средств:</text>
+	</string>
+	<string id="st_ixray_lootmoney_mod__payment_sender">
+		<text>Отправитель:</text>
+	</string>
+	<string id="st_ixray_lootmoney_mod__payment_reciever">
+		<text>Получатель:</text>
+	</string>
+	<string id="st_ixray_lootmoney_mod__payment_amount">
+		<text>Сумма:</text>
+	</string>
+	<string id="st_ixray_lootmoney_mod__payment_rub">
+		<text>Рублей</text>
+	</string>
+	
+	<string id="st_ixray_lootmoney_mod__opt_enable_loot_money">
+		<text>Включить снятие денег с трупов при обыске НПЦ</text>
+	</string>
+	
+	<string id="st_ixray_lootmoney_mod__opt_pda_messages">
+		<text>Оповещения в пда при снятии денег с трупов</text>
+	</string>
+	
+	<string id="st_ixray_lootmoney_mod__opt_npc_communities_option">
+		<text>Группировки НПЦ для которых доступно снятие денег с трупов</text>
+	</string>
+	<string id="st_ixray_lootmoney_mod__opt_enable_loot_money_for_community">
+		<text>Включить снятие денег с трупов группировки:</text>
+	</string>
+	
+	<string id="st_ixray_lootmoney_mod__opt_npc_ranks_option">
+		<text>Настройки для ранга НПЦ:</text>
+	</string>
+	
+	
+	<string id="st_ixray_lootmoney_mod__opt_loot_money_enable">
+		<text>Включить снятие денег с трупа</text>
+	</string>
+	<string id="st_ixray_lootmoney_mod__opt_loot_money_chance">
+		<text>Шанс получить деньги при обыске трупа</text>
+	</string>
+	
+	<string id="st_ixray_lootmoney_mod__opt_loot_mode">
+		<text>Режим сбора денег</text>
+	</string>
+	
+	<string id="st_ixray_lootmoney_mod__opt_random_interval_money_min">
+		<text>Минимальная сумма начисления для случайного интервала</text>
+	</string>
+	<string id="st_ixray_lootmoney_mod__opt_random_interval_money_max">
+		<text>Максимальная сумма начисления для случайного интервала</text>
+	</string>
+	
+	<string id="st_ixray_lootmoney_mod__opt_max_limit_money">
+		<text>Максимальный лимит от реальной начисляемой суммы</text>
+	</string>
+	
+	<string id="st_ixray_lootmoney_mod__opt_rand_value_in_range">
+		<text>Случайное значение в интервале</text>
+	</string>
+	<string id="st_ixray_lootmoney_mod__opt_rand_real_money">
+		<text>Случайное значение от накопленных денег нпц</text>
+	</string>
+	<string id="st_ixray_lootmoney_mod__opt_real_money_with_limit">
+		<text>Все накопленные деньги нпц с лимитом</text>
+	</string>
+	<string id="st_ixray_lootmoney_mod__opt_all_real_money">
+		<text>Все накопленные деньги нпц</text>
+	</string>
+
+
+</string_table>
