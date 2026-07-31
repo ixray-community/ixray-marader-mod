@@ -76,6 +76,12 @@ function on_game_start()
 	-- ###############
 	-- 		Опции
 	-- ###############
+	SetOptionTitle("st_ixray_lootmoney_mod_title") -- Задаём заголовок для вкладки опций
+	SetOptionAddonName("st_ixray_lootmoney_mod_addon") -- Задаём название аддона для вкладки опций
+	SetOptionScriptVersion("1.0.2") -- Задаём версию скрипта для вкладки опций
+	SetOptionAuthors("FFx0001") -- Задаём авторов аддона для вкладки опций
+	SetOptionIcon("addons_icons\\ixray_lootmoney_addon_icon") -- Задаём путь до иконки вкладки опций
+	
 	RegisterScriptCallback("on_init_ixr_options", function (_ref)
 		_ref.register_option(nil, "mod_enable", "st_ixray_lootmoney_mod__opt_enable_loot_money", _ref.check_box(true), function (group, name, value)
 			marader_mod.options.script_enabled = value 
